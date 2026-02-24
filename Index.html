@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <meta http-equiv="Permissions-Policy" content="camera=*, microphone=*">
+  <title>Polywood • Order Tools</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/@zxing/library@latest"></script>
+  <style>
+    :root {
+      --bg1:#0b0f14; --bg2:#111827; --bg3:#0f172a;
+      --glass:rgba(255,255,255,.08); --glass2:rgba(255,255,255,.06);
+      --text:#e5e7eb; --muted:#9aa6b2; --border:rgba(255,255,255,.12);
+      --accent:#22c55e; --accent2:#16a34a; --cyan:#38bdf8;
+      --danger:#ef4444; --warn:#f59e0b;
+      --radius:18px; --shadow:0 30px 60px rgba(0,0,0,.35);
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{
+      font-family:"Inter",system-ui,sans-serif;
+      color:var(--text);
+      background:radial-gradient(1100px 700px at -10% -10%,rgba(255,255,255,.06),transparent 60%),
+        linear-gradient(140deg,var(--bg1),var(--bg2),var(--bg3));
+      min-height:100vh;
+      overscroll-behavior:contain;
+    }
+
+    /* ===== PAGE SYSTEM ===== */
+    .page{display:none;min-height:100vh;flex-direction:column}
+    .page.active{display:flex}
+
+    /* ===== SHARED HEADER ===== */
+    .app-header{
+      display:flex;align-items:center;gap:12px;
+      padding:16px 20px;
+      border-bottom:1px solid var(--border);
+      background:rgba(11,15,20,.7);
+      backdrop-filter:blur(12px);
+      position:sticky;top:0;z-index:100;
+    }
+    .app-header .logo{height:32px;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(0,0,0,.3))}
+    .app-header .title{font-weight:800;font-size:20px}
+    .app-header .subtitle{font-size:12px;color:var(--muted)}
+    .back-btn{
+      background:var(--glass);border:1px solid var(--border);
+      color:var(--text);border-radius:999px;padding:6px 14px;
+      font-size:13px;font-weight:600;cursor:pointer;
+      display:flex;align-items:center;gap:6px;
+      transition:.15s;margin-right:4px;
+    }
+    .back-btn:hover{background:rgba(255,255,255,.14)}
+    .header-badge{
+      margin-left:auto;display:inline-flex;align-items:center;gap:8px;
+      padding:6px 12px;border-radius:999px;
+      background:var(--glass2);border:1px solid var(--border);color:var(--muted);
+      font-size:12px;
+    }
+    .badge-dot{width:8px;height:8px;border-radius:50%;background:#6b7280}
+
+    /* ===== HOME PAGE ===== */
+    #page-home{background:
+      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(34,197,94,.12), transparent),
+      radial-gradient(ellipse 60% 40% at 80% 90%, rgba(56,189,248,.08), transparent),
+      linear-gradient(160deg,var(--bg1),var(--bg2),var(--bg3));
+    }
+    #page-home .home-content{
+      flex:1;display:flex;flex-direction:column;
+      align-items:center;justify-content:center;
+      padding:32px 20px 40px;gap:28px;
+    }
+    .home-greeting{text-align:center}
+    .home-logo-wrap{margin-bottom:6px}
+    .home-logo{height:44px;object-fit:contain;filter:drop-shadow(0 4px 12px rgba(0,0,0,.4))}
+    .home-greeting h1{font-size:clamp(26px,7vw,36px);font-weight:800;margin-bottom:8px;line-height:1.1}
+    .home-greeting p{color:var(--muted);font-size:clamp(14px,4vw,16px)}
+    .campus-badge{
+      display:inline-flex;align-items:center;gap:8px;
+      padding:10px 20px;border-radius:999px;
+      background:var(--glass2);border:1px solid var(--border);
+      font-size:clamp(13px,3.5vw,15px);color:var(--muted);margin-top:12px;
+    }
+    .home-cards{display:grid;grid-template-columns:1fr;gap:16px;width:100%;max-width:480px}
+    @media(min-width:560px){.home-cards{grid-template-columns:1fr 1fr;max-width:640px}}
+    .home-card{
+      background:rgba(17,24,39,.72);
+      border:1px solid var(--border);border-radius:24px;
+      padding:clamp(28px,8vw,40px) clamp(20px,6vw,32px);
+      cursor:pointer;
+      display:flex;flex-direction:column;align-items:center;gap:16px;
+      text-align:center;
+      transition:.2s transform,.2s box-shadow,.2s border-color;
+      backdrop-filter:blur(10px);
+      -webkit-tap-highlight-color:transparent;
+    }
+    .home-card:active{transform:scale(0.97)}
+    @media(hover:hover){
+      .home-card:hover{transform:translateY(-4px);box-shadow:0 24px 48px rgba(0,0,0,.45)}
+    }
+    .home-card .card-icon{font-size:clamp(48px,14vw,64px);line-height:1}
+    .home-card .card-title{font-weight:800;font-size:clamp(18px,5vw,22px)}
+    .home-card .card-desc{font-size:clamp(13px,3.5vw,15px);color:var(--muted);line-height:1.5;max-width:240px}
+    .home-card.warranty{border-color:rgba(34,197,94,.35)}
+    .home-card.warranty:active,.home-card.warranty:hover{border-color:rgba(34,197,94,.7);box-shadow:0 24px 48px rgba(34,197,94,.18)}
+    .home-card.rejection{border-color:rgba(239,68,68,.35)}
+    .home-card.rejection:active,.home-card.rejection:hover{border-color:rgba(239,68,68,.7);box-shadow:0 24px 48px rgba(239,68,68,.18)}
+
+    /* ===== SHARED CONTENT WRAP ===== */
+    .content{flex:1;padding:16px;max-width:800px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+
+    /* ===== CARD ===== */
+    .card{
+      background:rgba(17,24,39,.68);border:1px solid var(--border);
+      border-radius:var(--radius);padding:20px;
+      box-shadow:var(--shadow);backdrop-filter:blur(10px);
+    }
+    .card-title-sm{font-size:17px;font-weight:700;margin-bottom:14px;color:var(--text)}
+
+    /* ===== CAMERA ===== */
+    .camera-frame{
+      position:relative;border-radius:16px;overflow:hidden;
+      border:2px solid rgba(30,41,59,.9);background:#000;
+      height:62vh;max-height:580px;
+    }
+    .camera-frame video{width:100%;height:100%;display:block;object-fit:cover}
+    .frame-overlay{position:absolute;inset:0;border-radius:16px;border:2px dashed rgba(148,163,184,.4);pointer-events:none}
+    .align-band{
+      position:absolute;left:7%;right:7%;top:30%;height:40%;
+      border-radius:16px;border:3px solid rgba(56,189,248,.85);
+      background:rgba(15,23,42,.45);
+      display:flex;align-items:center;justify-content:center;
+      pointer-events:none;overflow:hidden;
+    }
+    .align-band-label{font-size:13px;color:#e5e7eb;text-shadow:0 2px 4px rgba(0,0,0,.9);text-align:center;padding:0 12px;position:relative;z-index:2}
+    .scan-line{position:absolute;left:8px;right:8px;height:3px;background:linear-gradient(90deg,transparent,#22c55e,transparent);animation:sweep 1.1s linear infinite}
+    @keyframes sweep{0%{top:15%;opacity:.3}50%{top:50%;opacity:1}100%{top:85%;opacity:.3}}
+    .frame-gradient{position:absolute;inset:auto 0 0;height:70px;background:linear-gradient(to top,rgba(15,23,42,.9),transparent);pointer-events:none}
+    .capture-toast{
+      position:absolute;left:50%;top:14%;transform:translateX(-50%) translateY(-20px);
+      padding:10px 20px;border-radius:999px;font-size:13px;
+      background:rgba(15,23,42,.95);color:#bbf7d0;
+      border:2px solid rgba(34,197,94,.9);
+      box-shadow:0 14px 30px rgba(0,0,0,.8);
+      opacity:0;pointer-events:none;
+      transition:opacity .2s,transform .2s;z-index:6;
+      display:flex;align-items:center;gap:8px;
+    }
+    .capture-toast .dot{width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.3)}
+    .capture-toast.error{color:#fecaca;border-color:rgba(239,68,68,.9)}
+    .capture-toast.error .dot{background:#ef4444;box-shadow:0 0 0 3px rgba(239,68,68,.3)}
+    .capture-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+    .align-band.flash{border-color:#22c55e;box-shadow:0 0 0 4px rgba(34,197,94,.6);background:rgba(22,163,74,.2)}
+
+    .cam-controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+    .cam-status-row{display:flex;align-items:center;justify-content:space-between;margin-top:10px;gap:8px}
+    .cam-status-text{font-size:14px;color:var(--muted);min-height:1.3em}
+    .state-pill{font-size:12px;padding:4px 12px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;background:var(--glass2);border:1px solid var(--border)}
+    .state-dot{width:8px;height:8px;border-radius:50%;background:#6b7280}
+
+    /* ===== QUEUE LIST ===== */
+    .queue-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+    .queue-item{
+      display:flex;align-items:center;gap:10px;
+      padding:14px 16px;border-radius:14px;
+      background:rgba(2,6,23,.5);border:1px solid var(--border);
+    }
+    .queue-item .order-num{font-weight:700;font-size:16px;flex:1}
+    .queue-item .section-badge{font-size:11px;color:var(--muted);background:var(--glass);padding:3px 8px;border-radius:999px}
+    .queue-item .multi-badge{font-size:11px;color:#fbbf24;background:rgba(251,191,36,.1);padding:3px 8px;border-radius:999px;border:1px solid rgba(251,191,36,.3)}
+    .queue-item .remove-btn{background:none;border:none;color:var(--muted);cursor:pointer;font-size:16px;padding:2px 6px;border-radius:6px;transition:.1s}
+    .queue-item .remove-btn:hover{color:var(--danger);background:rgba(239,68,68,.1)}
+    .queue-empty{color:var(--muted);font-size:13px;text-align:center;padding:16px;border:1px dashed var(--border);border-radius:12px}
+
+    /* ===== ACTION SELECTOR ===== */
+    .action-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+    .action-card{
+      border:1px solid var(--glass);background:rgba(2,6,23,.5);border-radius:14px;padding:14px;
+      cursor:pointer;display:flex;gap:10px;align-items:flex-start;
+      transition:.15s;user-select:none;color:var(--text);
+    }
+    .action-card:hover{transform:translateY(-1px)}
+    .action-card .ac-icon{font-size:20px;line-height:1}
+    .action-card .ac-label{font-weight:800;font-size:14px}
+    .action-card .ac-desc{font-size:11px;color:var(--muted);margin-top:2px}
+    .action-card.selected{background:linear-gradient(180deg,#8be5ff,#53c7f0);color:#0b1220;border-color:transparent;box-shadow:0 8px 20px rgba(56,189,248,.25)}
+    .action-card.selected .ac-label{color:#0b1220;font-weight:900}
+    .action-card.selected .ac-desc{color:#073045}
+
+    /* ===== BUTTONS ===== */
+    .btn{border:none;border-radius:999px;padding:13px 22px;font-weight:700;font-size:16px;cursor:pointer;transition:.1s;display:inline-flex;align-items:center;gap:6px}
+    .btn:active{transform:translateY(1px)}
+    .btn[disabled]{opacity:.5;cursor:not-allowed}
+    .btn-primary{background:linear-gradient(180deg,var(--accent),var(--accent2));color:#04160e;box-shadow:0 10px 24px rgba(34,197,94,.25)}
+    .btn-danger{background:linear-gradient(180deg,#ef4444,#b91c1c);color:#fff;box-shadow:0 10px 24px rgba(239,68,68,.25)}
+    .btn-ghost{background:var(--glass);color:var(--text);border:1px solid var(--border)}
+    .btn-ghost:hover{background:rgba(255,255,255,.12)}
+    .btn-sm{padding:9px 16px;font-size:14px}
+
+    /* ===== RESULTS SCREEN ===== */
+    .results-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+    .result-item{
+      padding:12px 14px;border-radius:12px;border:1px solid var(--border);
+      background:rgba(2,6,23,.5);display:flex;flex-direction:column;gap:4px;
+    }
+    .result-item.ok{border-color:rgba(34,197,94,.4)}
+    .result-item.err{border-color:rgba(239,68,68,.4)}
+    .result-item .ri-header{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}
+    .result-item .ri-detail{font-size:12px;color:var(--muted)}
+
+    /* ===== MODAL ===== */
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;align-items:center;justify-content:center;z-index:9999;padding:16px}
+    .modal-overlay.show{display:flex}
+    .modal-box{background:#0f172a;border:1px solid rgba(148,163,184,.3);border-radius:20px;padding:22px;max-width:480px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.9)}
+    .modal-title{font-size:18px;font-weight:700;margin-bottom:8px}
+    .modal-subtitle{font-size:13px;color:var(--muted);margin-bottom:16px;line-height:1.5}
+    .modal-btns{display:flex;gap:8px;margin-top:16px;justify-content:flex-end;flex-wrap:wrap}
+    label.field-label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+    input[type=text],select,textarea{
+      width:100%;border-radius:12px;padding:13px 16px;
+      border:1px solid var(--border);background:rgba(2,6,23,.5);
+      color:var(--text);font-size:16px;outline:none;
+      transition:.15s border-color;font-family:inherit;
+    }
+    input[type=text]:focus,select:focus,textarea:focus{border-color:rgba(56,189,248,.5)}
+    select option{background:#0f172a;color:var(--text)}
+    textarea{min-height:80px;resize:vertical}
+
+    /* ===== SECTION SELECT ===== */
+    .section-select-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+    .section-option{
+      display:flex;align-items:center;justify-content:space-between;
+      padding:10px 14px;border-radius:12px;
+      border:1px solid var(--border);background:rgba(2,6,23,.5);
+    }
+    .section-option .sec-name{font-weight:600;font-size:14px}
+    .section-option select{width:auto;min-width:120px}
+
+    /* ===== REJECTION: media ===== */
+    .media-list-wrap{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+    .media-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;border:1px solid var(--border);background:rgba(2,6,23,.5)}
+    .media-thumb{width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid var(--border);background:#000}
+    .media-item-info{flex:1;display:flex;flex-direction:column;gap:2px}
+    .media-item-name{font-size:12px;color:var(--muted)}
+
+    /* ===== REJECTION capture overlay ===== */
+    .capture-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+
+    #rCaptureOverlay{
+      display:none;
+      position:fixed;inset:0;z-index:8000;
+      background:rgba(0,0,0,.75);
+      align-items:center;justify-content:center;
+      padding:16px;
+      touch-action:none;
+    }
+    #rCaptureOverlay.active{display:flex}
+    #rCaptureWindow{
+      position:relative;
+      width:100%;max-width:660px;
+      background:#000;
+      border-radius:20px;
+      overflow:hidden;
+      border:2px solid rgba(255,255,255,.15);
+      box-shadow:0 30px 80px rgba(0,0,0,.9);
+      display:flex;flex-direction:column;
+    }
+    #rOverlayVideo{
+      width:100%;height:58vh;max-height:520px;
+      object-fit:cover;display:block;
+    }
+    #rOverlayBar{
+      background:rgba(0,0,0,.9);
+      padding:12px 16px 20px;
+      display:flex;flex-direction:column;gap:10px;
+    }
+    #rOverlayOrder{text-align:center;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #rOverlayBtns{display:flex;gap:10px;justify-content:center;align-items:center}
+    .overlay-btn{
+      border:none;border-radius:999px;cursor:pointer;font-weight:700;
+      font-size:14px;padding:12px 20px;transition:.1s;
+      display:inline-flex;align-items:center;gap:6px;
+      -webkit-tap-highlight-color:transparent;
+    }
+    .overlay-btn:active{transform:scale(0.95)}
+    .overlay-btn-photo{background:#22c55e;color:#04160e;flex:1;justify-content:center}
+    .overlay-btn-video{background:rgba(255,255,255,.1);color:#e5e7eb;border:1px solid rgba(255,255,255,.2);flex:1;justify-content:center}
+    .overlay-btn-video.recording{background:#ef4444;color:#fff;border-color:transparent}
+    .overlay-btn-close{background:rgba(255,255,255,.08);color:#e5e7eb;border:1px solid rgba(255,255,255,.15);padding:12px 16px}
+    #rOverlayCount{text-align:center;font-size:11px;color:var(--muted)}
+    #rOverlayTorch{
+      position:absolute;top:10px;right:10px;
+      background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.25);
+      color:#e5e7eb;border-radius:999px;padding:6px 12px;
+      font-size:12px;font-weight:600;cursor:pointer;z-index:2;
+    }
+
+    /* ===== GLOBAL TOAST ===== */
+    #globalToast{
+      position:fixed;right:16px;bottom:24px;
+      background:rgba(2,6,23,.94);color:#e5e7eb;
+      padding:10px 16px;border-radius:12px;border:1px solid var(--border);
+      box-shadow:var(--shadow);opacity:0;transform:translateY(8px);
+      transition:.25s;z-index:99999;font-size:13px;font-weight:600;
+    }
+    #globalToast.show{opacity:1;transform:none}
+    #globalToast.err{background:linear-gradient(135deg,#ef4444,#b91c1c);border:none;color:#fff}
+
+    .hint{color:var(--muted);font-size:12px;margin-top:6px}
+    .divider{border:none;border-top:1px dashed rgba(255,255,255,.08);margin:12px 0}
+    .submit-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+    .submit-status{font-size:12px;color:var(--muted);min-height:1.3em}
+    .submit-status.ok{color:#4ade80}
+    .submit-status.err{color:#fca5a5}
+
+    .chip-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+    .chip{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:999px;background:var(--glass2);border:1px solid var(--border);font-size:13px;color:var(--muted)}
+    .chip.accent{border-color:rgba(34,197,94,.6);background:rgba(34,197,94,.1);color:#bbf7d0}
+
+    .pulse{animation:pulseBtn 1.2s ease-in-out infinite}
+    @keyframes pulseBtn{0%{filter:brightness(1)}50%{filter:brightness(1.15)}100%{filter:brightness(1)}}
+
+    .footer-note{text-align:center;font-size:11px;color:var(--muted);padding:12px 0 20px}
+  </style>
+</head>
+<body>
+
+<!-- ================================================================
+     HOME PAGE
+================================================================ -->
+<div id="page-home" class="page active">
+  <div class="app-header">
+    <img class="logo" src="https://cdn.brandfetch.io/idvnNDJVOG/w/600/h/77/theme/dark/logo.png?c=1dxbfHSJFAPEGdCLU4o5B" alt="Polywood">
+    <div>
+      <div class="title">Polywood • Order Tools</div>
+      <div class="subtitle">Select a function to get started</div>
+    </div>
+  </div>
+  <div class="home-content">
+    <div class="home-greeting">
+      <div class="home-logo-wrap">
+        <img class="home-logo" src="https://cdn.brandfetch.io/idvnNDJVOG/w/600/h/77/theme/dark/logo.png?c=1dxbfHSJFAPEGdCLU4o5B" alt="Polywood">
+      </div>
+      <h1>What do you need to do?</h1>
+      <p>Choose the operation for this session.</p>
+      <div class="campus-badge" id="homeCampusBadge">📍 Campus: —</div>
+    </div>
+    <div class="home-cards">
+      <div class="home-card warranty" onclick="navigate('warranty')">
+        <div class="card-icon">✅</div>
+        <div class="card-title">Received in Warranty</div>
+        <div class="card-desc">Scan orders and mark as Received in Warranty.</div>
+      </div>
+      <div class="home-card rejection" onclick="navigate('rejection')">
+        <div class="card-icon">❌</div>
+        <div class="card-title">Reject Warranty</div>
+        <div class="card-desc">Scan a rejected warranty order, capture defect photos, and send to Chat.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================================================================
+     WARRANTY PAGE
+================================================================ -->
+<div id="page-warranty" class="page">
+  <div class="app-header">
+    <button class="back-btn" onclick="navigate('home')">← Home</button>
+    <img class="logo" src="https://cdn.brandfetch.io/idvnNDJVOG/w/600/h/77/theme/dark/logo.png?c=1dxbfHSJFAPEGdCLU4o5B" alt="Polywood">
+    <div>
+      <div class="title" id="wTitle">Order Actions</div>
+      <div class="subtitle">Scan up to 5 orders, then submit</div>
+    </div>
+    <div class="header-badge"><span class="badge-dot" id="wCamDot"></span><span>Camera</span></div>
+  </div>
+  <div class="content">
+    <div class="card">
+      <div class="cam-controls">
+        <button class="btn btn-ghost btn-sm" id="wTorchBtn" onclick="wToggleTorch()">🔦 Flashlight</button>
+        <button class="btn btn-ghost btn-sm" id="wManualBtn" onclick="wOpenManual()">✏️ Manual Entry</button>
+        <button class="btn btn-ghost btn-sm" id="wRescanBtn" onclick="wRestartScan()" disabled>🔄 Rescan</button>
+        <div style="margin-left:auto;font-size:12px;color:var(--muted)" id="wQueueCount">Queue: 0 / 5</div>
+      </div>
+      <div class="camera-frame" id="wCameraFrame">
+        <video id="wVideo" playsinline muted></video>
+        <div class="frame-overlay"></div>
+        <div class="align-band" id="wAlignBand">
+          <div class="scan-line"></div>
+          <div class="align-band-label" id="wAlignLabel">Align WR / SP barcode in this band</div>
+        </div>
+        <div class="capture-toast" id="wToast"><span class="dot"></span><span id="wToastText"></span></div>
+        <div class="frame-gradient"></div>
+      </div>
+      <div class="cam-status-row">
+        <div class="cam-status-text" id="wStatus">Initializing…</div>
+        <div class="state-pill"><span class="state-dot" id="wStateDot"></span><span id="wStateText">Idle</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title-sm">Scanned Orders</div>
+      <div class="queue-list" id="wQueueList">
+        <div class="queue-empty">Scan an order to add it to the queue.</div>
+      </div>
+    </div>
+
+    <div class="card" style="text-align:center">
+      <div class="hint" id="wActionHint" style="margin-bottom:14px">Scan at least one order to submit.</div>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+        <button class="btn btn-primary" id="wSubmitBtn" onclick="wSubmit()" disabled style="min-width:200px;font-size:16px;padding:14px 28px">✅ Received in Warranty</button>
+        <button class="btn btn-ghost" onclick="wClearQueue()" style="padding:14px 20px">Clear</button>
+      </div>
+      <div class="submit-status" id="wSubmitStatus" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card" id="wLogCard" style="display:none">
+      <div class="card-title-sm">Submission Log</div>
+      <div class="results-list" id="wLogList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================================================================
+     REJECTION PAGE
+================================================================ -->
+<div id="page-rejection" class="page">
+  <div class="app-header">
+    <button class="back-btn" onclick="navigate('home')">← Home</button>
+    <img class="logo" src="https://cdn.brandfetch.io/idvnNDJVOG/w/600/h/77/theme/dark/logo.png?c=1dxbfHSJFAPEGdCLU4o5B" alt="Polywood">
+    <div>
+      <div class="title" id="rTitle">Reject Warranty</div>
+      <div class="subtitle" id="rSubtitle">Scan order, capture media, submit</div>
+    </div>
+    <div class="header-badge"><span class="badge-dot" id="rCamDot"></span><span>Camera</span></div>
+  </div>
+  <div class="content">
+    <div class="card">
+      <div class="cam-controls">
+        <div id="rModeBadge" style="font-size:13px;font-weight:700;color:var(--cyan)">📷 Scan Mode</div>
+        <div style="margin-left:auto;display:flex;gap:8px">
+          <button class="btn btn-ghost btn-sm" id="rTorchBtn" onclick="rToggleTorch()">🔦 Flashlight</button>
+          <button class="btn btn-ghost btn-sm" id="rManualBtn" onclick="rOpenManual()">✏️ Manual Entry</button>
+          <button class="btn btn-ghost btn-sm" id="rRescanBtn" onclick="rRestartScan()" disabled>🔄 Rescan</button>
+        </div>
+      </div>
+      <div class="camera-frame" id="rCameraFrame">
+        <video id="rVideo" playsinline muted></video>
+        <div class="frame-overlay"></div>
+        <div class="align-band" id="rAlignBand">
+          <div class="scan-line"></div>
+          <div class="align-band-label" id="rAlignLabel">Align WR / SP barcode in this band</div>
+        </div>
+        <div class="capture-toast" id="rToast"><span class="dot"></span><span id="rToastText"></span></div>
+        <div class="frame-gradient"></div>
+      </div>
+      <div class="capture-controls" id="rCaptureControls" style="display:none">
+        <button class="btn btn-primary pulse" id="rCapturePhotoBtn" onclick="rCapturePhoto()">📸 Capture Photo</button>
+        <button class="btn btn-ghost pulse" id="rRecordBtn" onclick="rToggleRecord()">🎥 Start Video</button>
+      </div>
+      <div class="cam-status-row">
+        <div class="cam-status-text" id="rStatus">Initializing…</div>
+        <div class="state-pill"><span class="state-dot" id="rStateDot"></span><span id="rStateText">Idle</span></div>
+      </div>
+    </div>
+
+    <div class="chip-row" id="rChipRow" style="display:none">
+      <div class="chip" id="rChipSection">Section: —</div>
+      <div class="chip" id="rChipRecv">Received By: —</div>
+      <div class="chip" id="rChipDue">Due Status: —</div>
+    </div>
+
+    <div class="card" id="rFormCard">
+      <div class="card-title-sm">Rejection Details</div>
+      <div class="hint" style="margin-bottom:12px">Scan first, capture defect media, then submit.</div>
+      <div class="field" style="margin-bottom:10px">
+        <label class="field-label">Order / Warranty Number</label>
+        <input type="text" id="rOrderInput" placeholder="WR or SP number (scan required)" readonly/>
+      </div>
+      <div class="field" style="margin-bottom:10px">
+        <label class="field-label">Issue Description *</label>
+        <textarea id="rIssueDesc" placeholder="Describe the defect or issue…" oninput="rUpdateSubmit()"></textarea>
+      </div>
+      <div class="divider"></div>
+      <label class="field-label">Captured Media (required — at least 1)</label>
+      <div class="media-list-wrap" id="rMediaList"><div class="hint">No media captured yet.</div></div>
+      <div class="submit-row">
+        <button class="btn btn-danger" id="rSubmitBtn" onclick="rSubmit()" disabled>⬆️ Submit Rejection</button>
+        <div class="submit-status" id="rSubmitStatus"></div>
+      </div>
+    </div>
+    <div class="footer-note">Recorded to <strong id="rSheetLabel"></strong> and posted to <span id="rChatLabel"></span> warranty Chat.</div>
+  </div>
+</div>
+
+<!-- ================================================================
+     MODALS
+================================================================ -->
+<div class="modal-overlay" id="manualModal">
+  <div class="modal-box">
+    <div class="modal-title">Enter Order Number</div>
+    <div class="modal-subtitle">Type the WR or SP number (15 characters).</div>
+    <label class="field-label">Order Number</label>
+    <input type="text" id="manualInput" placeholder="WR0000000123456 or SP0000000001234" maxlength="15" autocomplete="off"/>
+    <div class="modal-btns">
+      <button class="btn btn-ghost" onclick="closeManual()">Cancel</button>
+      <button class="btn btn-primary" onclick="submitManual()">Submit</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="wMultiModal">
+  <div class="modal-box">
+    <div class="modal-title">Multiple Sections</div>
+    <div class="modal-subtitle" id="wMultiSubtitle">This order spans multiple sections. Select which section is being completed.</div>
+    <div class="section-select-list" id="wMultiSectionList"></div>
+    <div class="modal-btns">
+      <button class="btn btn-ghost" onclick="wMultiCancel()">Cancel</button>
+      <button class="btn btn-primary" onclick="wMultiSave()">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="rMultiModal">
+  <div class="modal-box">
+    <div class="modal-title">Multiple Sections</div>
+    <div class="modal-subtitle">This order is marked Multiple. Enter the specific section(s) involved.</div>
+    <label class="field-label">Section(s)</label>
+    <input type="text" id="rMultiInput" placeholder="e.g. B1-2 (left) + B2-1" autocomplete="off"/>
+    <div class="modal-btns">
+      <button class="btn btn-ghost" onclick="rMultiCancel()">Cancel</button>
+      <button class="btn btn-primary" onclick="rMultiSave()">Save</button>
+    </div>
+  </div>
+</div>
+
+<div id="globalToast"></div>
+
+<div id="rCaptureOverlay">
+  <div id="rCaptureWindow">
+    <button id="rOverlayTorch" onclick="rToggleTorch()">🔦 Flashlight</button>
+    <video id="rOverlayVideo" playsinline muted></video>
+    <div id="rOverlayBar">
+      <div id="rOverlayOrder">—</div>
+      <div id="rOverlayBtns">
+        <button class="overlay-btn overlay-btn-close" onclick="rCloseOverlay()">✕ Done</button>
+        <button class="overlay-btn overlay-btn-photo" onclick="rCapturePhoto()">📸 Photo</button>
+        <button class="overlay-btn overlay-btn-video" id="rOverlayRecordBtn" onclick="rToggleRecord()">🎥 Video</button>
+      </div>
+      <div id="rOverlayCount">No media captured yet</div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================================================================
+   CONFIG — update GAS_URL and CAMPUS before deploying
+================================================================ */
+// ⚠️  Paste your Apps Script /exec deployment URL here:
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbyAr_faH2rPiN0epwDc9TKKjML7vnimBc5x15SXuD6QymCju7JrXQEfHbRUN4hyMsU7/exec';
+
+// Set to 'RX' for the Roxboro deployment
+const CAMPUS = 'SY';
+
+/* ================================================================
+   GAS BRIDGE — replaces google.script.run entirely
+================================================================ */
+function gasCall(fnName, data) {
+  return fetch(GAS_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ fn: fnName, data: data }),
+    redirect: 'follow'
+  })
+  .then(r => r.json())
+  .then(r => {
+    if (!r.ok) throw new Error(r.error || 'Server error');
+    return r.result;
+  });
+}
+
+/* ================================================================
+   GLOBALS
+================================================================ */
+const WR_REGEX = /^WR0{7}\d{6}$/i;
+const SP_REGEX = /^SP0{9}\d{4}$/i;
+const BAND = {x0:0.07,x1:0.93,y0:0.30,y1:0.70};
+const SCAN_COOLDOWN_MS = 900;
+const DUP_SUPPRESS_MS  = 2500;
+
+function normalizeOrder(raw) {
+  return String(raw||'').trim().toUpperCase().replace(/[\s\-_.]/g,'');
+}
+function isValidOrder(raw) {
+  const t = normalizeOrder(raw);
+  return WR_REGEX.test(t) || SP_REGEX.test(t);
+}
+function vibrate(p) { try { if(navigator.vibrate) navigator.vibrate(p); } catch(e){} }
+function beep(ok) {
+  try {
+    const Ctx = window.AudioContext||window.webkitAudioContext;
+    if(!Ctx) return;
+    const ctx = new Ctx(); const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    o.type='sine'; o.frequency.value=ok?880:220; g.gain.value=0.035;
+    o.start(); setTimeout(()=>{o.stop();ctx.close();},110);
+  } catch(e){}
+}
+
+let globalToastTimer = null;
+function showGlobalToast(msg, isErr) {
+  const el = document.getElementById('globalToast');
+  el.textContent = msg;
+  if(isErr) el.classList.add('err'); else el.classList.remove('err');
+  el.classList.add('show');
+  if(globalToastTimer) clearTimeout(globalToastTimer);
+  globalToastTimer = setTimeout(()=>el.classList.remove('show'), 2000);
+}
+
+/* ================================================================
+   NAVIGATION
+================================================================ */
+let currentPage = 'home';
+const pages = ['home','warranty','rejection'];
+
+function navigate(dest) {
+  if(currentPage === 'warranty') wStopCamera();
+  if(currentPage === 'rejection') rStopCamera();
+  pages.forEach(p => {
+    document.getElementById('page-'+p).classList.toggle('active', p===dest);
+  });
+  currentPage = dest;
+  if(dest === 'warranty') wInit();
+  if(dest === 'rejection') rInit();
+}
+
+window.addEventListener('load', () => {
+  document.getElementById('homeCampusBadge').textContent = '📍 Campus: ' + (CAMPUS==='RX'?'Roxboro (RX)':'Syracuse (SY)');
+  document.getElementById('wTitle').textContent = (CAMPUS==='RX'?'RX':'SY') + ' • Order Actions';
+  document.getElementById('rTitle').textContent = (CAMPUS==='RX'?'RX':'SY') + ' • Reject Warranty';
+  document.getElementById('rSheetLabel').textContent = CAMPUS + ' Rejected Warranty Responses';
+  document.getElementById('rChatLabel').textContent = (CAMPUS==='RX'?'Roxboro (RX)':'Syracuse (SY)');
+});
+
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState === 'hidden') {
+    wStopCamera(); rStopCamera();
+  } else {
+    if(currentPage==='warranty' && wScanningActive) wStartCamera();
+    if(currentPage==='rejection' && rMode==='scan') rStartCamera();
+  }
+});
+
+/* ================================================================
+   SHARED CAMERA ENGINE
+================================================================ */
+function makeCameraEngine(cfg) {
+  let mediaStream = null;
+  let barcodeDetector = null;
+  let detectorRunning = false;
+  let codeReader = null;
+  let scanLockedUntil = 0;
+  let lastAcceptedValue = '';
+  let lastAcceptedAt = 0;
+  let active = false;
+  let torchOn = false;
+  let toastTimer = null;
+  let bandTimer = null;
+
+  function setStatus(state, msg) {
+    if(cfg.stateTextEl) cfg.stateTextEl.textContent = state;
+    if(cfg.statusEl)    cfg.statusEl.textContent = msg;
+    const green = state === 'Scanning' || state === 'Done';
+    const red   = state === 'Error';
+    if(cfg.stateDotEl) cfg.stateDotEl.style.background = green ? '#22c55e' : red ? '#ef4444' : '#6b7280';
+  }
+
+  function setCamDot(state) {
+    if(!cfg.camDotEl) return;
+    if(state==='on')    { cfg.camDotEl.style.background='#22c55e'; cfg.camDotEl.style.boxShadow='0 0 0 3px rgba(34,197,94,.3)'; }
+    else if(state==='error') { cfg.camDotEl.style.background='#ef4444'; cfg.camDotEl.style.boxShadow='0 0 0 3px rgba(239,68,68,.3)'; }
+    else                { cfg.camDotEl.style.background='#6b7280'; cfg.camDotEl.style.boxShadow='none'; }
+  }
+
+  function showToast(msg, type) {
+    if(!cfg.toastTextEl||!cfg.toastEl) return;
+    cfg.toastTextEl.textContent = msg;
+    cfg.toastEl.classList.toggle('error', type==='error');
+    cfg.toastEl.classList.add('show');
+    if(toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=>cfg.toastEl.classList.remove('show'), 1000);
+  }
+
+  function flashBand() {
+    if(!cfg.bandEl) return;
+    cfg.bandEl.classList.remove('flash');
+    if(bandTimer) clearTimeout(bandTimer);
+    cfg.bandEl.classList.add('flash');
+    bandTimer = setTimeout(()=>cfg.bandEl.classList.remove('flash'), 260);
+  }
+
+  function getBandRect() {
+    const W = cfg.videoEl.videoWidth||0, H = cfg.videoEl.videoHeight||0;
+    if(!W||!H) return null;
+    return { x:BAND.x0*W, y:BAND.y0*H, w:(BAND.x1-BAND.x0)*W, h:(BAND.y1-BAND.y0)*H };
+  }
+
+  function inBand(bbox) {
+    if(!bbox) return true;
+    const b = getBandRect(); if(!b) return true;
+    const cx = bbox.x+bbox.width/2, cy = bbox.y+bbox.height/2;
+    return cx>=b.x && cx<=b.x+b.w && cy>=b.y && cy<=b.y+b.h;
+  }
+
+  function _teardown() {
+    detectorRunning = false;
+    barcodeDetector = null;
+    if(codeReader) { try{ codeReader.reset(); }catch(e){} codeReader = null; }
+    if(mediaStream) { mediaStream.getTracks().forEach(t=>t.stop()); mediaStream = null; }
+    cfg.videoEl.srcObject = null;
+  }
+
+  async function startStream() {
+    const constraints = {
+      audio: false,
+      video: {
+        facingMode: { ideal: 'environment' },
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
+        frameRate: { ideal: 30 }
+      }
+    };
+    mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
+    cfg.videoEl.srcObject = mediaStream;
+    await cfg.videoEl.play();
+
+    const track = mediaStream.getVideoTracks()[0];
+    const caps = track.getCapabilities ? track.getCapabilities() : {};
+    const adv = [];
+    if(caps.focusMode?.includes?.('continuous')) adv.push({focusMode:'continuous'});
+    if(typeof caps.zoom?.max === 'number') adv.push({zoom: Math.min(2, caps.zoom.max)});
+    if(adv.length) try { await track.applyConstraints({advanced:adv}); } catch(e){}
+  }
+
+  function startNative() {
+    if(!('BarcodeDetector' in window)) return false;
+    const formats = ['code_128','code_39','code_93','ean_13','ean_8','itf','upc_a','upc_e','qr_code','data_matrix','pdf417'];
+    try { barcodeDetector = new window.BarcodeDetector({formats}); }
+    catch(e) { return false; }
+    detectorRunning = true;
+    const tick = async () => {
+      if(!detectorRunning || !active) return;
+      try {
+        if(cfg.videoEl.readyState >= 2) {
+          const codes = await barcodeDetector.detect(cfg.videoEl);
+          if(codes && codes.length) {
+            for(const c of codes) {
+              const val = (c.rawValue || c.displayValue || '').trim();
+              if(val && inBand(c.boundingBox)) { handleDetect(val); break; }
+            }
+          }
+        }
+      } catch(e){}
+      if(detectorRunning && active) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    return true;
+  }
+
+  function startZXing() {
+    const hints = new Map();
+    hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+    hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+      ZXing.BarcodeFormat.CODE_128, ZXing.BarcodeFormat.CODE_39,
+      ZXing.BarcodeFormat.CODE_93,  ZXing.BarcodeFormat.EAN_13,
+      ZXing.BarcodeFormat.EAN_8,    ZXing.BarcodeFormat.ITF,
+      ZXing.BarcodeFormat.UPC_A,    ZXing.BarcodeFormat.UPC_E
+    ]);
+    codeReader = new ZXing.BrowserMultiFormatReader(hints);
+    codeReader.decodeFromVideoElement(cfg.videoEl, (result, err) => {
+      if(!active) return;
+      if(result) {
+        const t = result.getText ? result.getText() : (result.text || '');
+        if(t) handleDetect(t);
+      }
+    });
+  }
+
+  function handleDetect(text) {
+    if(!text || !active) return;
+    const now = Date.now();
+    if(now < scanLockedUntil) return;
+    const cleaned = normalizeOrder(text);
+    if(cleaned === lastAcceptedValue && (now - lastAcceptedAt) < DUP_SUPPRESS_MS) return;
+    if(!isValidOrder(cleaned)) { showToast('Invalid WR/SP format','error'); vibrate(120); return; }
+    lastAcceptedValue = cleaned;
+    lastAcceptedAt    = now;
+    scanLockedUntil   = now + SCAN_COOLDOWN_MS;
+    flashBand();
+    vibrate([140,60,140]);
+    showToast('Order scanned ✓');
+    cfg.onDetect(cleaned);
+  }
+
+  async function start() {
+    if(active) return;
+    _teardown();
+    active = true;
+    setCamDot('on');
+    setStatus('Scanning', 'Align the WR / SP barcode inside the band.');
+    try {
+      await startStream();
+      const native = startNative();
+      if(!native) startZXing();
+    } catch(e) {
+      console.error('Camera start error:', e);
+      setStatus('Error', 'Cannot access camera: ' + (e.message||e));
+      setCamDot('error');
+      active = false;
+    }
+  }
+
+  function stop() {
+    active = false;
+    _teardown();
+    setCamDot('off');
+    setStatus('Idle', '');
+  }
+
+  function resetLocks() {
+    scanLockedUntil = 0; lastAcceptedValue = ''; lastAcceptedAt = 0;
+  }
+
+  async function toggleTorch() {
+    try {
+      if(!mediaStream) return;
+      const track = mediaStream.getVideoTracks()[0];
+      if(!track) return;
+      const caps = track.getCapabilities ? track.getCapabilities() : {};
+      if(!caps.torch) { showGlobalToast('Flashlight not supported'); return; }
+      torchOn = !torchOn;
+      await track.applyConstraints({advanced:[{torch:torchOn}]});
+      return torchOn;
+    } catch(e) { showGlobalToast('Could not toggle flashlight'); }
+  }
+
+  return { start, stop, resetLocks, toggleTorch, setStatus, setCamDot, showToast, flashBand };
+}
+
+/* ================================================================
+   WARRANTY PAGE
+================================================================ */
+let wEngine = null;
+let wScanningActive = false;
+let wQueue = [];
+let wManualTarget = 'warranty';
+
+function wInit() {
+  if(wEngine) { wEngine.stop(); wEngine = null; }
+  wQueue = [];
+  wScanningActive = true;
+  document.getElementById('wActionHint').textContent = 'Scan orders and submit to mark as Received in Warranty.';
+  document.getElementById('wSubmitStatus').textContent = '';
+  document.getElementById('wRescanBtn').disabled = false;
+  wRenderQueue();
+  wUpdateSubmit();
+  wEngine = makeCameraEngine({
+    videoEl:     document.getElementById('wVideo'),
+    bandEl:      document.getElementById('wAlignBand'),
+    toastEl:     document.getElementById('wToast'),
+    toastTextEl: document.getElementById('wToastText'),
+    statusEl:    document.getElementById('wStatus'),
+    stateDotEl:  document.getElementById('wStateDot'),
+    stateTextEl: document.getElementById('wStateText'),
+    camDotEl:    document.getElementById('wCamDot'),
+    onDetect:    wOnDetect
+  });
+  wEngine.start();
+}
+
+function wStopCamera() { if(wEngine) wEngine.stop(); }
+function wStartCamera() { if(wEngine) { wEngine.stop(); wEngine.start(); } else wInit(); }
+
+async function wOnDetect(orderNumber) {
+  if(wQueue.length >= 5) { showGlobalToast('Queue full (5 orders). Submit or clear first.', true); beep(false); return; }
+  if(wQueue.find(q=>q.orderNumber===orderNumber)) { showGlobalToast('Already in queue: '+orderNumber, true); beep(false); return; }
+
+  const myEngine = wEngine;
+  const item = { orderNumber, section:'', found:false, columnNText:'', parsedSections:[], selectedSections:{} };
+  wQueue.push(item);
+  beep(true);
+  if(myEngine) myEngine.setStatus('Scanning', wQueue.length>=5 ? 'Queue full. Submit when ready.' : 'Ready for next scan.');
+  wRenderQueue();
+  wUpdateSubmit();
+
+  try {
+    const info = await gasCall('getChecklistInfo', {campus:CAMPUS, orderNumber});
+    if(info && info.found) {
+      item.section = info.section || '';
+      item.found   = true;
+      if(item.section.toUpperCase() === 'MULTIPLE') {
+        try {
+          const nInfo = await gasCall('getMultipleSectionsForOrder', {campus:CAMPUS, orderNumber});
+          if(nInfo && nInfo.sections && nInfo.sections.length) {
+            item.parsedSections = nInfo.sections;
+            item.columnNText    = nInfo.columnNText || '';
+            nInfo.sections.forEach(s=>{ item.selectedSections[s] = nInfo.doneMap&&nInfo.doneMap[s] ? 'DONE' : ''; });
+          }
+        } catch(e){}
+        wRenderQueue();
+        wUpdateSubmit();
+        wOpenMultiModal(orderNumber);
+      } else {
+        wRenderQueue();
+      }
+    }
+  } catch(e) {
+    console.warn('Section lookup failed for', orderNumber, e);
+  }
+}
+
+function wRenderQueue() {
+  const el = document.getElementById('wQueueList');
+  document.getElementById('wQueueCount').textContent = 'Queue: '+wQueue.length+' / 5';
+  if(!wQueue.length) { el.innerHTML = '<div class="queue-empty">Scan an order to add it to the queue.</div>'; return; }
+  el.innerHTML = wQueue.map((item,i)=>{
+    const isMulti = item.section.toUpperCase()==='MULTIPLE';
+    const sectionBadge = item.section ? `<span class="${isMulti?'multi-badge':'section-badge'}">${item.section}</span>` : '';
+    const doneSections = item.parsedSections.filter(s=>item.selectedSections[s]==='DONE');
+    const multiStatus = isMulti && item.parsedSections.length > 0
+      ? `<span class="multi-badge">${doneSections.length}/${item.parsedSections.length} done</span>` : '';
+    return `<div class="queue-item">
+      <div style="display:flex;flex-direction:column;gap:4px;flex:1">
+        <div class="order-num">${item.orderNumber}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">${sectionBadge}${multiStatus}</div>
+      </div>
+      ${isMulti && item.parsedSections.length>0 ? `<button class="btn btn-ghost btn-sm" onclick="wOpenMultiModal('${item.orderNumber}')">Edit Sections</button>` : ''}
+      <button class="queue-item remove-btn" onclick="wRemoveFromQueue(${i})" title="Remove">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function wRemoveFromQueue(i) { wQueue.splice(i,1); wRenderQueue(); wUpdateSubmit(); }
+function wClearQueue() { wQueue = []; wRenderQueue(); wUpdateSubmit(); }
+
+function wUpdateSubmit() {
+  const hasQueue = wQueue.length > 0;
+  let multiOk = true;
+  for(const item of wQueue) {
+    if(item.section.toUpperCase()==='MULTIPLE' && item.parsedSections.length>0) {
+      if(item.parsedSections.filter(s=>item.selectedSections[s]==='DONE').length===0) { multiOk=false; break; }
+    }
+  }
+  document.getElementById('wSubmitBtn').disabled = !(hasQueue && multiOk);
+}
+
+let wMultiTarget = null;
+function wOpenMultiModal(orderNumber) {
+  wMultiTarget = orderNumber;
+  const item = wQueue.find(q=>q.orderNumber===orderNumber);
+  if(!item) return;
+  document.getElementById('wMultiSubtitle').textContent = 'Order '+orderNumber+' spans multiple sections. Select which sections are done.';
+  const listEl = document.getElementById('wMultiSectionList');
+  if(item.parsedSections.length===0) {
+    listEl.innerHTML='<div class="hint">No sections found in Column N.</div>';
+  } else {
+    listEl.innerHTML = item.parsedSections.map(sec=>{
+      const val = item.selectedSections[sec]||'';
+      return `<div class="section-option">
+        <span class="sec-name">${sec}</span>
+        <select onchange="wMultiSectionChange('${orderNumber}','${sec}',this.value)">
+          <option value="" ${val===''?'selected':''}>— Not done —</option>
+          <option value="DONE" ${val==='DONE'?'selected':''}>✅ DONE</option>
+        </select>
+      </div>`;
+    }).join('');
+  }
+  document.getElementById('wMultiModal').classList.add('show');
+}
+
+function wMultiSectionChange(orderNumber, sec, val) {
+  const item = wQueue.find(q=>q.orderNumber===orderNumber);
+  if(item) item.selectedSections[sec] = val;
+}
+function wMultiSave() { document.getElementById('wMultiModal').classList.remove('show'); wRenderQueue(); wUpdateSubmit(); }
+function wMultiCancel() { document.getElementById('wMultiModal').classList.remove('show'); }
+
+async function wSubmit() {
+  if(!wQueue.length) return;
+  document.getElementById('wSubmitBtn').disabled = true;
+  document.getElementById('wSubmitStatus').textContent = 'Processing…';
+
+  const results = [];
+  for(const item of wQueue) {
+    try {
+      const res = await gasCall('scanAndExecuteEnhanced', {
+        orderNumber: item.orderNumber,
+        action: 'WARRANTY',
+        campus: CAMPUS,
+        multipleSections: item.selectedSections || {}
+      });
+      results.push({orderNumber:item.orderNumber, ok:res.ok, message:res.message, details:res.details||[]});
+    } catch(e) {
+      results.push({orderNumber:item.orderNumber, ok:false, message:String(e&&e.message||e)});
+    }
+  }
+  wAppendLog(results);
+}
+
+function wAppendLog(results) {
+  const okCount  = results.filter(r=>r.ok).length;
+  const errCount = results.length - okCount;
+  document.getElementById('wLogCard').style.display = '';
+  const listEl = document.getElementById('wLogList');
+  const timestamp = new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  const html = results.map(r=>{
+    const d = r.details&&r.details[0]||{};
+    let extras = '';
+    if(r.ok) {
+      if(d.multipleAllDone)      extras += '<div class="ri-detail">• All sections DONE — Warranty marked</div>';
+      if(d.multipleSectionSaved) extras += `<div class="ri-detail">• Sections updated: ${d.multipleSectionSaved}</div>`;
+      if(d.sheet)                extras += `<div class="ri-detail">• ${d.sheet}, row ${d.row}</div>`;
+    }
+    return `<div class="result-item ${r.ok?'ok':'err'}">
+      <div class="ri-header">${r.ok?'✅':'❌'} ${r.orderNumber} <span style="font-size:11px;color:var(--muted);font-weight:400;margin-left:auto">${timestamp}</span></div>
+      <div class="ri-detail">${r.message}</div>${extras}
+    </div>`;
+  }).join('');
+  listEl.insertAdjacentHTML('afterbegin', html);
+  wQueue = [];
+  wRenderQueue();
+  wUpdateSubmit();
+  document.getElementById('wSubmitBtn').disabled = true;
+  document.getElementById('wSubmitStatus').textContent =
+    okCount + ' submitted' + (errCount ? ' · ' + errCount + ' failed' : '') + ' ✓';
+  setTimeout(()=>{ document.getElementById('wSubmitStatus').textContent = ''; }, 3000);
+}
+
+function wRestartScan() {
+  if(wEngine) { wEngine.stop(); wEngine = null; }
+  wEngine = makeCameraEngine({
+    videoEl:     document.getElementById('wVideo'),
+    bandEl:      document.getElementById('wAlignBand'),
+    toastEl:     document.getElementById('wToast'),
+    toastTextEl: document.getElementById('wToastText'),
+    statusEl:    document.getElementById('wStatus'),
+    stateDotEl:  document.getElementById('wStateDot'),
+    stateTextEl: document.getElementById('wStateText'),
+    camDotEl:    document.getElementById('wCamDot'),
+    onDetect:    wOnDetect
+  });
+  wEngine.start();
+}
+
+async function wToggleTorch() {
+  if(!wEngine) return;
+  const on = await wEngine.toggleTorch();
+  const btn = document.getElementById('wTorchBtn');
+  if(on===true) { btn.textContent='🔦 Flashlight On'; btn.style.color='#fbbf24'; }
+  else { btn.textContent='🔦 Flashlight'; btn.style.color=''; }
+}
+
+function wOpenManual() { wManualTarget='warranty'; openManualModal(); }
+
+/* ================================================================
+   REJECTION PAGE
+================================================================ */
+let rEngine = null;
+let rMode = 'scan';
+let rOrderNumber = '';
+let rChecklistFound = false;
+let rChecklistSection = '';
+let rChecklistReceivedBy = '';
+let rChecklistDueStatus = '';
+let rMultipleSectionText = '';
+let rCapturedItems = [];
+let rRecorder = null;
+let rRecording = false;
+let rRecordedChunks = [];
+
+function rInit() {
+  if(rEngine) { rEngine.stop(); rEngine=null; }
+  rMode = 'scan';
+  rOrderNumber = '';
+  rChecklistFound = false;
+  rChecklistSection = '';
+  rCloseOverlay();
+  rCapturedItems.forEach(i=>{ if(i.previewUrl) URL.revokeObjectURL(i.previewUrl); });
+  rCapturedItems = [];
+  rMultipleSectionText = '';
+  document.getElementById('rOrderInput').value = '';
+  document.getElementById('rIssueDesc').value = '';
+  document.getElementById('rSubmitStatus').textContent = '';
+  document.getElementById('rChipRow').style.display = 'none';
+  document.getElementById('rCaptureControls').style.display = 'none';
+  document.getElementById('rRescanBtn').disabled = true;
+  rRenderMedia();
+  rUpdateSubmit();
+  rSetMode('scan');
+
+  rEngine = makeCameraEngine({
+    videoEl: document.getElementById('rVideo'),
+    bandEl: document.getElementById('rAlignBand'),
+    toastEl: document.getElementById('rToast'),
+    toastTextEl: document.getElementById('rToastText'),
+    statusEl: document.getElementById('rStatus'),
+    stateDotEl: document.getElementById('rStateDot'),
+    stateTextEl: document.getElementById('rStateText'),
+    camDotEl: document.getElementById('rCamDot'),
+    onDetect: rOnDetect
+  });
+  rEngine.start();
+}
+
+function rStopCamera() { if(rEngine) rEngine.stop(); }
+function rStartCamera() { if(rEngine) { rEngine.stop(); rEngine.start(); } else rInit(); }
+
+function rSetMode(newMode) {
+  rMode = newMode;
+  const isScan = newMode==='scan';
+  document.getElementById('rAlignBand').style.display   = isScan?'flex':'none';
+  document.getElementById('rCaptureControls').style.display = 'none';
+  document.getElementById('rModeBadge').textContent     = isScan?'📷 Scan Mode':'📸 Capture Mode';
+  document.getElementById('rRescanBtn').disabled        = isScan;
+}
+
+function rOpenOverlay(statusMsg) {
+  const overlay      = document.getElementById('rCaptureOverlay');
+  const overlayVideo = document.getElementById('rOverlayVideo');
+  const srcStream = document.getElementById('rVideo').srcObject;
+  if(srcStream) { overlayVideo.srcObject = srcStream; overlayVideo.play().catch(()=>{}); }
+  document.getElementById('rOverlayOrder').textContent = statusMsg || ('Order: ' + rOrderNumber);
+  rUpdateOverlayCount();
+  overlay.classList.add('active');
+  document.body.style.overflow = 'hidden';
+}
+
+function rCloseOverlay() {
+  const overlay = document.getElementById('rCaptureOverlay');
+  overlay.classList.remove('active');
+  document.getElementById('rOverlayVideo').srcObject = null;
+  document.body.style.overflow = '';
+}
+
+function rUpdateOverlayCount() {
+  const el = document.getElementById('rOverlayCount');
+  if(!el) return;
+  const n = rCapturedItems.length;
+  el.textContent = n === 0 ? 'No media captured yet' : n + ' item' + (n===1?'':'s') + ' captured — tap Done when finished';
+}
+
+async function rOnDetect(orderNumber) {
+  rOrderNumber = orderNumber;
+  document.getElementById('rOrderInput').value = orderNumber;
+  rOpenOverlay('Looking up order…');
+  rSetMode('capture');
+
+  try {
+    const info = await gasCall('getChecklistInfo', {campus:CAMPUS, orderNumber});
+    if(!info||!info.found) {
+      rChecklistFound = false;
+      rCloseOverlay();
+      rSetMode('scan');
+      rEngine.setStatus('Error',(info&&info.message)||'Order not found on checklist.');
+      showGlobalToast('Not found on checklist', true);
+      vibrate(300); beep(false);
+      return;
+    }
+    rChecklistFound      = true;
+    rChecklistSection    = String(info.section||'').trim();
+    rChecklistReceivedBy = String(info.receivedBy||'').trim();
+    rChecklistDueStatus  = String(info.dueStatus||'').trim();
+
+    document.getElementById('rChipSection').textContent = 'Section: '+(rChecklistSection||'—');
+    document.getElementById('rChipRecv').textContent    = 'Received By: '+(rChecklistReceivedBy||'—');
+    document.getElementById('rChipDue').textContent     = 'Due Status: '+(rChecklistDueStatus||'—');
+    document.getElementById('rChipRow').style.display   = 'flex';
+
+    document.getElementById('rOverlayOrder').textContent =
+      orderNumber + (rChecklistSection ? '  •  ' + rChecklistSection : '') +
+      (rChecklistDueStatus ? '  •  ' + rChecklistDueStatus : '');
+
+    rEngine.setStatus('Done','Scan complete. Capture defect media.');
+    rUpdateSubmit();
+
+    if(rChecklistSection.toUpperCase()==='MULTIPLE') {
+      document.getElementById('rMultiInput').value = '';
+      document.getElementById('rMultiModal').classList.add('show');
+    }
+  } catch(e) {
+    rChecklistFound = false;
+    rCloseOverlay();
+    rSetMode('scan');
+    rEngine.setStatus('Error','Checklist lookup failed.');
+    showGlobalToast('Checklist error', true);
+    vibrate(300); beep(false);
+  }
+}
+
+function rRestartScan() {
+  rCloseOverlay();
+  rMode = 'scan';
+  rOrderNumber = '';
+  rChecklistFound = false;
+  rChecklistSection = '';
+  rMultipleSectionText = '';
+  document.getElementById('rOrderInput').value = '';
+  document.getElementById('rChipRow').style.display = 'none';
+  rSetMode('scan');
+  rUpdateSubmit();
+  if(rEngine) { rEngine.stop(); rEngine.resetLocks(); rEngine.start(); }
+}
+
+function rMultiCancel() {
+  document.getElementById('rMultiModal').classList.remove('show');
+  showGlobalToast('Multiple section required', true);
+  rRestartScan();
+}
+
+function rMultiSave() {
+  const val = String(document.getElementById('rMultiInput').value||'').trim();
+  if(!val) { showGlobalToast('Enter the section(s)', true); vibrate(250); return; }
+  rMultipleSectionText = val;
+  document.getElementById('rMultiModal').classList.remove('show');
+  showGlobalToast('Section saved ✓');
+  rUpdateSubmit();
+}
+
+function rCapturePhoto() {
+  try {
+    const v = document.getElementById('rVideo');
+    const vw = v.videoWidth||1280, vh = v.videoHeight||720;
+    const maxDim = 1400;
+    let w=vw, h=vh;
+    if(w>maxDim||h>maxDim) { const sc=Math.min(maxDim/w,maxDim/h); w=Math.round(w*sc); h=Math.round(h*sc); }
+    const canvas = document.createElement('canvas');
+    canvas.width=w; canvas.height=h;
+    canvas.getContext('2d').drawImage(v,0,0,w,h);
+    canvas.toBlob(blob=>{
+      if(!blob) return;
+      const fileName='warranty-'+Date.now()+'-photo.jpg';
+      const previewUrl = URL.createObjectURL(blob);
+      rCapturedItems.push({kind:'photo',blob,contentType:'image/jpeg',fileName,previewUrl});
+      showGlobalToast('Photo captured ✓');
+      vibrate([120,60,120]);
+      rRenderMedia();
+      rUpdateSubmit();
+      rUpdateOverlayCount();
+    },'image/jpeg',0.85);
+  } catch(e) { showGlobalToast('Capture failed', true); }
+}
+
+function rToggleRecord() {
+  const btn = document.getElementById('rRecordBtn');
+  const v = document.getElementById('rVideo');
+  const stream = v.srcObject;
+  if(!stream) { showGlobalToast('Camera not active', true); return; }
+
+  if(!rRecording) {
+    rRecordedChunks = [];
+    if(typeof MediaRecorder === 'undefined') { showGlobalToast('Video not supported', true); return; }
+    let opts = {};
+    for(const mt of ['video/webm;codecs=vp8','video/webm']) {
+      if(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(mt)) { opts={mimeType:mt}; break; }
+    }
+    rRecorder = new MediaRecorder(stream, opts);
+    rRecorder.ondataavailable = e=>{ if(e.data&&e.data.size>0) rRecordedChunks.push(e.data); };
+    rRecorder.onstop = ()=>{
+      const blob = new Blob(rRecordedChunks,{type:rRecorder.mimeType||'video/webm'});
+      const fileName='warranty-'+Date.now()+'-video.webm';
+      const previewUrl = URL.createObjectURL(blob);
+      rCapturedItems.push({kind:'video',blob,contentType:blob.type||'video/webm',fileName,previewUrl});
+      showGlobalToast('Video saved ✓');
+      vibrate([160,60,160]);
+      rRenderMedia();
+      rUpdateSubmit();
+      rUpdateOverlayCount();
+    };
+    rRecorder.start(250);
+    rRecording = true;
+    btn.textContent = '⏹ Stop Video';
+    btn.classList.remove('btn-ghost'); btn.classList.add('btn-danger');
+    const ob = document.getElementById('rOverlayRecordBtn');
+    if(ob){ ob.textContent='⏹ Stop'; ob.classList.add('recording'); }
+    showGlobalToast('Recording…');
+  } else {
+    rRecorder.stop();
+    rRecording = false;
+    btn.textContent = '🎥 Start Video';
+    btn.classList.remove('btn-danger'); btn.classList.add('btn-ghost');
+    const ob2 = document.getElementById('rOverlayRecordBtn');
+    if(ob2){ ob2.textContent='🎥 Video'; ob2.classList.remove('recording'); }
+  }
+}
+
+function rRenderMedia() {
+  const el = document.getElementById('rMediaList');
+  if(!rCapturedItems.length) { el.innerHTML = '<div class="hint">No media captured yet.</div>'; return; }
+  el.innerHTML = rCapturedItems.map((item,i)=>{
+    const thumb = item.kind==='photo'
+      ? `<img class="media-thumb" src="${item.previewUrl}" alt="photo"/>`
+      : `<video class="media-thumb" src="${item.previewUrl}" muted playsinline></video>`;
+    return `<div class="media-item">
+      ${thumb}
+      <div class="media-item-info">
+        <div style="font-size:13px;font-weight:600">${item.kind==='photo'?'Photo':'Video'}</div>
+        <div class="media-item-name">${item.fileName}</div>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="rRemoveMedia(${i})">Remove</button>
+    </div>`;
+  }).join('');
+}
+
+function rRemoveMedia(i) {
+  const removed = rCapturedItems.splice(i,1)[0];
+  if(removed&&removed.previewUrl) URL.revokeObjectURL(removed.previewUrl);
+  rRenderMedia();
+  rUpdateSubmit();
+}
+
+function rUpdateSubmit() {
+  const hasOrder = isValidOrder(rOrderNumber);
+  const hasMedia = rCapturedItems.length > 0;
+  const hasIssue = (document.getElementById('rIssueDesc').value||'').trim().length > 0;
+  const needsMulti = rChecklistSection.toUpperCase()==='MULTIPLE';
+  const hasMulti = !needsMulti || rMultipleSectionText.length > 0;
+  document.getElementById('rSubmitBtn').disabled = !(hasOrder && rChecklistFound && hasIssue && hasMedia && hasMulti);
+}
+
+function blobToBase64(blob) {
+  return new Promise((res,rej)=>{
+    const r = new FileReader();
+    r.onload = ()=>{
+      const parts = String(r.result||'').split(',');
+      if(parts.length!==2) return rej(new Error('Base64 failed'));
+      res(parts[1]);
+    };
+    r.onerror = ()=>rej(new Error('Read failed'));
+    r.readAsDataURL(blob);
+  });
+}
+
+async function rSubmit() {
+  const issueDescription = (document.getElementById('rIssueDesc').value||'').trim();
+  if(!issueDescription) { showGlobalToast('Issue description required', true); return; }
+  if(!rCapturedItems.length) { showGlobalToast('Capture at least one photo/video', true); return; }
+  if(rCapturedItems.length > 6) { showGlobalToast('Too many attachments (max 6)', true); return; }
+
+  const needsMulti = rChecklistSection.toUpperCase()==='MULTIPLE';
+  if(needsMulti && !rMultipleSectionText) {
+    document.getElementById('rMultiInput').value='';
+    document.getElementById('rMultiModal').classList.add('show');
+    return;
+  }
+
+  document.getElementById('rSubmitBtn').disabled = true;
+  document.getElementById('rSubmitStatus').textContent = 'Uploading media…';
+
+  try {
+    const mediaUrls = [];
+    for(const item of rCapturedItems) {
+      const base64 = await blobToBase64(item.blob);
+      const url = await gasCall('uploadWarrantyPhotoBase64', {
+        campus: CAMPUS, base64, contentType: item.contentType, fileName: item.fileName
+      });
+      mediaUrls.push(url);
+    }
+
+    document.getElementById('rSubmitStatus').textContent = 'Submitting…';
+    const resp = await gasCall('submitRejection', {
+      campus: CAMPUS,
+      orderNumber: normalizeOrder(rOrderNumber),
+      issueDescription,
+      mediaLinks: mediaUrls,
+      multipleSection: needsMulti ? rMultipleSectionText : ''
+    });
+
+    if(resp&&resp.success) {
+      rCloseOverlay();
+      document.getElementById('rSubmitStatus').className = 'submit-status ok';
+      document.getElementById('rSubmitStatus').textContent = 'Submitted ✓';
+      showGlobalToast('Rejection submitted ✓');
+      vibrate([180,70,180]);
+      setTimeout(()=>{ rInit(); }, 1500);
+    } else {
+      throw new Error('Submission failed.');
+    }
+  } catch(e) {
+    document.getElementById('rSubmitStatus').className = 'submit-status err';
+    document.getElementById('rSubmitStatus').textContent = 'Error: '+(e&&e.message||String(e));
+    showGlobalToast('Submit error', true);
+    vibrate(450);
+    document.getElementById('rSubmitBtn').disabled = false;
+  }
+}
+
+async function rToggleTorch() {
+  if(!rEngine) return;
+  const on = await rEngine.toggleTorch();
+  const btns = [document.getElementById('rTorchBtn'), document.getElementById('rOverlayTorch')];
+  btns.forEach(btn=>{ if(!btn) return;
+    if(on===true) { btn.textContent='🔦 Flashlight On'; btn.style.color='#fbbf24'; }
+    else          { btn.textContent='🔦 Flashlight';    btn.style.color=''; }
+  });
+}
+
+function rOpenManual() { wManualTarget='rejection'; openManualModal(); }
+
+/* ================================================================
+   SHARED MANUAL ENTRY MODAL
+================================================================ */
+function openManualModal() {
+  document.getElementById('manualInput').value = '';
+  document.getElementById('manualModal').classList.add('show');
+  setTimeout(()=>document.getElementById('manualInput').focus(), 100);
+}
+function closeManual() { document.getElementById('manualModal').classList.remove('show'); }
+function submitManual() {
+  const val = document.getElementById('manualInput').value.trim();
+  if(!val) { showGlobalToast('Enter an order number', true); return; }
+  closeManual();
+  if(wManualTarget==='rejection') rOnDetect(val);
+  else wOnDetect(val);
+}
+
+document.getElementById('manualInput').addEventListener('keydown', e=>{
+  if(e.key==='Enter') submitManual();
+});
+document.getElementById('manualModal').addEventListener('click', e=>{
+  if(e.target===document.getElementById('manualModal')) closeManual();
+});
+document.getElementById('rMultiInput').addEventListener('keydown', e=>{
+  if(e.key==='Enter') rMultiSave();
+});
+</script>
+</body>
+</html>
